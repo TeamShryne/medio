@@ -1,0 +1,9 @@
+*.aar
+app/libs/*.aar
+build/
+.gradle/
+app/build/
+local.properties
+*.apk
+*.aab
+node_modules/

@@ -1,0 +1,103 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  MEDIO_CORE_VERSION: v0.1.0
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install platform + build-tools
+        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Fetch medio.aar from medio-core release
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          curl -fL "https://github.com/TeamShryne/medio-core/releases/download/${MEDIO_CORE_VERSION}/medio.aar" -o app/libs/medio.aar
+          ls -lh app/libs/
+          unzip -l app/libs/medio.aar | grep -E "libgojni|classes.jar" | head -8
+
+      - name: Gradle cache (automanaged: newest matching restore wins)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.6
+          gradle-home-cache-cleanup: true
+          cache-read-only: false
+
+      - name: Version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          IFS='.' read -r MAJ MIN PATCH <<< "$V"
+          CODE=$(( MAJ * 1000000 + MIN * 1000 + PATCH ))
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug --stacktrace --parallel
+
+      - name: Build release APK (unsigned unless signing secrets present)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_PATH }}
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > /tmp/upload-keystore.jks
+            export ANDROID_KEYSTORE_PATH=/tmp/upload-keystore.jks
+            export ANDROID_KEYSTORE_PASSWORD="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+            export ANDROID_KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
+            export ANDROID_KEY_PASSWORD="${{ secrets.ANDROID_KEY_PASSWORD }}"
+          fi
+          gradle --no-daemon :app:assembleRelease --stacktrace --parallel
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: medio-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

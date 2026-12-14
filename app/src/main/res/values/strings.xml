@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Medio</string>
+    <string name="music_player">Music player</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="downloads">Downloads</string>
+</resources>
