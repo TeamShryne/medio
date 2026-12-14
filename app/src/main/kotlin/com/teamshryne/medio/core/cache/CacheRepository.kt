@@ -18,9 +18,10 @@ import javax.inject.Singleton
  */
 @Singleton
 class CacheRepository @Inject constructor(
-    private val dao: CacheDao,
+    db: com.teamshryne.medio.core.db.AppDatabase,
     private val json: Json,
 ) {
+    private val dao: CacheDao = db.cacheDao()
     private fun ttlMs(type: String, settings: CacheSettings): Long {
         val base = when (type) {
             "home" -> 15L * 60 * 1000
