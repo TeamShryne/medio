@@ -69,8 +69,7 @@ class MedioSession @Inject constructor() {
      *  auth (no SAPISID name parses), which looks like an empty library. */
     fun applyCookie(stored: String) {
         val text = stored.trim()
-        if (text.contains("	") || text.contains("
-")) {
+        if (text.contains('\t') || text.contains('\n')) {
             runCatching { go.setCookiesText(text) }
                 .recoverCatching { go.setCookieHeader(text) }
         } else {
