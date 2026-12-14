@@ -47,7 +47,7 @@ jobs:
           ls -lh app/libs/
           unzip -l app/libs/medio.aar | grep -E "libgojni|classes.jar" | head -8
 
-      - name: Gradle cache (automanaged: newest matching restore wins)
+      - name: "Gradle cache (automanaged: newest matching restore wins)"
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.6
@@ -67,7 +67,7 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug --stacktrace --parallel
 
-      - name: Build release APK (unsigned unless signing secrets present)
+      - name: "Build release APK (unsigned unless signing secrets present)"
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_PATH }}
