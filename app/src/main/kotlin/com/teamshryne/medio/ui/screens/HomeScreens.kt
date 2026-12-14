@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,11 +41,19 @@ fun StateBody(state: UiState<*>, onRetry: () -> Unit, content: @Composable () ->
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PullRefreshContainer(refreshing: Boolean, onRefresh: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = refreshing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize(),
-    ) { content() }
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    LaunchedEffect(state.isRefreshing) {
+        if (state.isRefreshing) onRefresh()
+    }
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize().androidx.compose.ui.nestedscroll.nestedScroll(state.nestedScrollConnection)
+    ) {
+        content()
+        androidx.compose.material3.pulltorefresh.PullToRefreshContainer(
+            state = state,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+    }
 }
 
 @Composable

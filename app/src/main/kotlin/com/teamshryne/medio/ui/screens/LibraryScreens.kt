@@ -218,13 +218,12 @@ private fun LocalLibraryBlock(nav: NavController, actions: LibraryActions, setti
 @Composable
 private fun rememberDb(): AppDatabase {
     val context = LocalContext.current
-    return remember {
-        androidx.hilt.navigation.compose.hiltViewModel<ScreenVM>()
-        val entry = dagger.hilt.android.EntryPointAccessors.fromApplication(
+    val entry = remember {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(
             context.applicationContext, com.teamshryne.medio.di.AppEntryPoint::class.java
         )
-        entry.database()
     }
+    return entry.database()
 }
 
 @Composable
@@ -421,7 +420,7 @@ fun DownloadsScreen(nav: NavController) {
                         else -> Text(d.status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                        if (d.status == DL_DOWNLOADING) OutlinedButton(onClick = { vm.pause(d.videoId) }) { Text("Pause") }
+                        if (d.status == DL_DOWNLOADING) OutlinedButton(onClick = { scope.launch { vm.pause(d.videoId) } }) { Text("Pause") }
                         if (d.status == DL_PAUSED || d.status == DL_FAILED) OutlinedButton(onClick = {
                             scope.launch { vm.resume(d.videoId) }
                         }) { Text("Resume") }

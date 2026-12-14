@@ -99,8 +99,6 @@ class AppPrefs(private val ds: DataStore<Preferences>) {
         ds.edit { it[floatPreferencesKey(key)] = value }
     }
 
-    fun <T> flow(key: StringPreferencesKey, def: T): Flow<T> =
-        ds.data.map { it[key] ?: def }
     fun boolFlow(key: String, def: Boolean): Flow<Boolean> =
         ds.data.map { it[booleanPreferencesKey(key)] ?: def }
     fun intFlow(key: String, def: Int): Flow<Int> =

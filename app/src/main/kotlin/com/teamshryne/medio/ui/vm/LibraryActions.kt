@@ -136,4 +136,6 @@ class LibraryActions @Inject constructor(
 
     fun observeDownloads(): Flow<List<DownloadEntity>> = db.downloadDao().observeAll()
     suspend fun deleteDownload(videoId: String) = downloads.delete(videoId)
+
+    suspend fun deleteLocalPlaylist(id: String) = sync.deleteLocalPlaylist(id)
 }

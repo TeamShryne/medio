@@ -3,10 +3,9 @@ package com.teamshryne.medio
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
-import coil.decode.SvgDecoder
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
-import com.teamshryne.medio.core.prefs.AppPrefs
+import com.teamshryne.medio.core.prefs.*
 import com.teamshryne.medio.core.session.MedioSession
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.*
@@ -59,7 +58,6 @@ class MedioApp : Application(), ImageLoaderFactory {
                     .maxSizeBytes(256L * 1024 * 1024)
                     .build()
             }
-            .components { add(SvgDecoder.Factory()) }
             .crossfade(true)
             .build()
     }

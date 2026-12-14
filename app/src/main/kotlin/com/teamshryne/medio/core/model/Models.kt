@@ -361,6 +361,12 @@ data class Track(
     val browseId: String = "",
 ) {
     fun artistNames(): String = artists.joinToString(", ") { it.Name }.ifBlank { album }
+    fun toItem(): Item = Item(
+        Category = category, Title = title, VideoID = videoId, BrowseID = browseId,
+        Artists = artists, Duration = durationText, Thumbnails = thumbnails,
+        PlaylistID = playlistId, SetVideoID = setVideoId,
+        Album = album.takeIf { it.isNotBlank() }?.let { Ref(Name = it, ID = albumId) },
+    )
     companion object {
         fun fromItem(it: Item, playlistIdOverride: String = ""): Track = Track(
             videoId = it.VideoID, title = it.Title, artists = it.Artists,

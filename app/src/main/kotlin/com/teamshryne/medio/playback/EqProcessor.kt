@@ -1,25 +1,24 @@
 package com.teamshryne.medio.playback
 
-import androidx.annotation.FloatRange
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import kotlin.math.*
 
 /**
- * 5-band parametric EQ as a Media3 AudioProcessor with an RBJ biquad
- * chain (lowshelf 60Hz, peaking 230/910/3600, highshelf 14kHz) + preamp.
- * Gains in dB, clamped to [-12, +12]; preamp [-15, +15]. Soft clipping
- * guard via tanh-free hard clamp (values beyond int16 range clamp) —
- * preamp defaults keep most material clean; presets are conservative.
+ * 5-band parametric EQ as a Media3 BaseAudioProcessor (RBJ biquads:
+ * lowshelf 60Hz, peaking 230/910/3600, highshelf 14kHz + preamp).
+ * Lives inside ExoPlayer's audio sink, so it behaves identically on
+ * every device with no system effect HAL involved. 16-bit PCM only;
+ * other formats are rejected so the sink renegotiates cleanly.
  */
-@UnstableApi
-class EqProcessor : AudioProcessor {
+@OptIn(UnstableApi::class)
+class EqProcessor : BaseAudioProcessor() {
 
-    // RBJ biquad coefficients per stage.
-    private data class Stage(var b0: Float = 1f, var b1: Float = 0f, var b2: Float = 0f, var a0: Float = 1f, var a1: Float = 0f, var a2: Float = 0f) {
+    private class Stage(var b0: Float, var b1: Float, var b2: Float, var a1: Float, var a2: Float) {
         var x1 = 0f; var x2 = 0f; var y1 = 0f; var y2 = 0f
         fun reset() { x1 = 0f; x2 = 0f; y1 = 0f; y2 = 0f }
         fun process(x: Float): Float {
@@ -29,145 +28,99 @@ class EqProcessor : AudioProcessor {
         }
     }
 
-    private val stages = Array(5) { Stage() }
-    private var preampDb = 0f
     @Volatile var enabled = false
-
-    private var inputFormat: AudioProcessor.AudioFormat = AudioProcessor.AudioFormat.NOT_SET
-    private var outputFormat: AudioProcessor.AudioFormat = AudioProcessor.AudioFormat.NOT_SET
-    private val buffer = AudioProcessor.AudioBuffer()
-
-    // gains: [60, 230, 910, 3600, 14000] dB
     @Volatile var gainsDb: FloatArray = FloatArray(5)
-        set(value) {
-            field = value.copyOf()
-            recompute()
-        }
-
+        set(value) { field = value.copyOf(); rebuild() }
     @Volatile var preamp: Float = 0f
-        set(value) {
-            field = value.coerceIn(-15f, 15f)
-            recompute()
-        }
+        set(value) { field = value.coerceIn(-15f, 15f) }
 
-    private fun recompute() {
-        val sr = inputFormat.sampleRate.takeIf { it > 0 } ?: 48000
+    private var sampleRate = 0
+    private var channels = 1
+    @Volatile private var stages: List<Stage> = emptyList()
+
+    @Synchronized
+    private fun rebuild() {
+        if (sampleRate <= 0) return
         val freqs = floatArrayOf(60f, 230f, 910f, 3600f, 14000f)
         val q = 0.9f
-        for (i in 0 until 5) {
+        stages = (0 until 5).map { i ->
             val gainDb = gainsDb.getOrElse(i) { 0f }.coerceIn(-12f, 12f)
-            val a = 10f.pow(gainDb / 40f)
-            val w0 = 2 * PI * freqs[i] / sr
-            val cosW = cos(w0).toFloat()
-            val sinW = sin(w0).toFloat()
-            val alpha = (sinW / (2 * q)).toFloat()
-            val (b0, b1, b2, a0, a1, a2) = when (i) {
-                0 -> { // lowshelf
-                    val alpha2 = alpha * sqrt(2f)
-                    floatArrayOf(
-                        a * ((a + 1) - (a - 1) * cosW + 2 * sqrt(a) * alpha2),
+            val a = 10.0.pow(gainDb / 40.0)
+            val w0 = 2 * PI * freqs[i] / sampleRate
+            val cosW = cos(w0)
+            val sinW = sin(w0)
+            val alpha = sinW / (2 * q)
+            val coeffs: DoubleArray = when (i) {
+                0 -> {
+                    val al = alpha * sqrt(2.0)
+                    doubleArrayOf(
+                        a * ((a + 1) - (a - 1) * cosW + 2 * sqrt(a) * al),
                         2 * a * ((a - 1) - (a + 1) * cosW),
-                        a * ((a + 1) - (a - 1) * cosW - 2 * sqrt(a) * alpha2),
-                        (a + 1) + (a - 1) * cosW + 2 * sqrt(a) * alpha2,
+                        a * ((a + 1) - (a - 1) * cosW - 2 * sqrt(a) * al),
+                        (a + 1) + (a - 1) * cosW + 2 * sqrt(a) * al,
                         -2 * ((a - 1) + (a + 1) * cosW),
-                        (a + 1) + (a - 1) * cosW - 2 * sqrt(a) * alpha2,
+                        (a + 1) + (a - 1) * cosW - 2 * sqrt(a) * al,
                     )
                 }
-                4 -> { // highshelf
-                    val alpha2 = alpha * sqrt(2f)
-                    floatArrayOf(
-                        a * ((a + 1) + (a - 1) * cosW + 2 * sqrt(a) * alpha2),
+                4 -> {
+                    val al = alpha * sqrt(2.0)
+                    doubleArrayOf(
+                        a * ((a + 1) + (a - 1) * cosW + 2 * sqrt(a) * al),
                         -2 * a * ((a - 1) + (a + 1) * cosW),
-                        a * ((a + 1) + (a - 1) * cosW - 2 * sqrt(a) * alpha2),
-                        (a + 1) - (a - 1) * cosW + 2 * sqrt(a) * alpha2,
+                        a * ((a + 1) + (a - 1) * cosW - 2 * sqrt(a) * al),
+                        (a + 1) - (a - 1) * cosW + 2 * sqrt(a) * al,
                         2 * ((a - 1) - (a + 1) * cosW),
-                        (a + 1) - (a - 1) * cosW - 2 * sqrt(a) * alpha2,
+                        (a + 1) - (a - 1) * cosW - 2 * sqrt(a) * al,
                     )
                 }
-                else -> floatArrayOf( // peaking
-                    1 + alpha * a,
-                    -2 * cosW,
-                    1 - alpha * a,
-                    1 + alpha / a,
-                    -2 * cosW,
-                    1 - alpha / a,
+                else -> doubleArrayOf(
+                    1 + alpha * a, -2 * cosW, 1 - alpha * a,
+                    1 + alpha / a, -2 * cosW, 1 - alpha / a,
                 )
             }
-            val inv = 1f / a0
-            stages[i] = Stage(b0 * inv, b1 * inv, b2 * inv, 1f, a1 * inv, a2 * inv)
+            val inv = 1.0 / coeffs[3]
+            Stage(
+                (coeffs[0] * inv).toFloat(), (coeffs[1] * inv).toFloat(), (coeffs[2] * inv).toFloat(),
+                (coeffs[4] * inv).toFloat(), (coeffs[5] * inv).toFloat(),
+            )
         }
     }
 
-    override fun configure(inputFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        val supported = inputFormat == AudioProcessor.AudioFormat.NOT_SET ||
-            (inputFormat.encoding == C.ENCODING_PCM_16BIT || inputFormat.encoding == C.ENCODING_PCM_FLOAT)
-        if (!supported) return AudioProcessor.AudioFormat.NOT_SET
-        this.inputFormat = inputFormat
-        outputFormat = inputFormat
-        recompute()
-        stages.forEach { it.reset() }
-        return outputFormat
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount > 2) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        sampleRate = inputAudioFormat.sampleRate
+        channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+        synchronized(this) { rebuild(); stages.forEach { it.reset() } }
+        return inputAudioFormat
     }
-
-    override fun isActive(): Boolean = enabled && inputFormat != AudioProcessor.AudioFormat.NOT_SET
 
     override fun queueInput(inputBuffer: ByteBuffer) {
-        if (!isActive()) {
-            buffer.data = inputBuffer
-            buffer.position = inputBuffer.position()
-            buffer.limit = inputBuffer.limit()
-            buffer.size = inputBuffer.remaining()
-            return
-        }
-        val out = ByteBuffer.allocateDirect(inputBuffer.remaining()).order(ByteOrder.nativeOrder())
-        val preampLin = 10f.pow(preampDb / 20f)
-        val channels = max(1, inputFormat.channelCount)
-        if (inputFormat.encoding == C.ENCODING_PCM_FLOAT) {
-            val fb = inputBuffer.asFloatBuffer()
-            val ob = out.asFloatBuffer()
-            val frame = FloatArray(channels)
-            while (fb.hasRemaining()) {
-                fb.get(frame)
-                for (c in frame.indices) {
-                    var v = frame[c] * preampLin
-                    for (st in stages) v = st.process(v)
-                    frame[c] = v.coerceIn(-1f, 1f)
-                }
-                ob.put(frame)
-            }
-            out.position(inputBuffer.remaining())
+        if (!inputBuffer.hasRemaining()) return
+        val output = replaceOutputBuffer(inputBuffer.remaining())
+        if (!enabled || stages.isEmpty()) {
+            output.put(inputBuffer)
         } else {
-            val sb = inputBuffer.asShortBuffer()
-            val ob = out.asShortBuffer()
-            val frame = ShortArray(channels)
-            while (sb.hasRemaining()) {
-                sb.get(frame)
-                for (c in frame.indices) {
-                    var v = frame[c].toFloat() / 32768f * preampLin
-                    for (st in stages) v = st.process(v)
-                    frame[c] = (v.coerceIn(-1f, 1f) * 32767f).roundToInt().toShort()
+            val preampLin = 10.0.pow(preamp / 20.0)
+            val snapshot = stages
+            while (inputBuffer.hasRemaining()) {
+                for (c in 0 until channels) {
+                    if (!inputBuffer.hasRemaining()) break
+                    var v = inputBuffer.short.toDouble() / 32768.0 * preampLin
+                    for (st in snapshot) v = st.process(v.toFloat()).toDouble()
+                    output.putShort((v.coerceIn(-1.0, 1.0) * 32767).roundToInt().toShort())
                 }
-                ob.put(frame)
             }
-            out.position(inputBuffer.remaining())
         }
-        out.flip()
-        buffer.data = out
-        buffer.position = out.position()
-        buffer.limit = out.limit()
-        buffer.size = out.remaining()
+        output.flip()
     }
 
-    override fun getOutput(): ByteBuffer = buffer.data ?: java.nio.ByteBuffer.allocate(0)
+    override fun onFlush() { synchronized(this) { stages.forEach { it.reset() } } }
 
-    override fun getOutputFormat(): AudioProcessor.AudioFormat = outputFormat
-
-    override fun reset() {
-        stages.forEach { it.reset() }
-    }
-
-    override fun flush() {
-        stages.forEach { it.reset() }
+    override fun onReset() {
+        sampleRate = 0
+        synchronized(this) { stages.forEach { it.reset() } }
     }
 }
 

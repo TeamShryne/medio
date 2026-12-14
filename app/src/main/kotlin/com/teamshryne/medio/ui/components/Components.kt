@@ -3,6 +3,12 @@ package com.teamshryne.medio.ui.components
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.*
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,6 +104,7 @@ fun ItemArtwork(item: Item, settings: ImageSettings, slot: Int, modifier: Modifi
 // ---------------------------------------------------------------------------
 // Cards + rows
 // ---------------------------------------------------------------------------
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ItemCard(item: Item, settings: ImageSettings, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     Column(
@@ -188,19 +195,12 @@ fun ItemRow(
 
 @Composable
 fun PlayingBars(color: Color) {
-    val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
-    val heights = (0..2).map { i ->
-        val anim by infinite.animateFloat(
-            initialValue = 0.35f, targetValue = 1f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(420 + i * 140, delayMillis = i * 90),
-                androidx.compose.animation.core.RepeatMode.Reverse,
-            ), label = "bar$i",
-        )
-        anim
-    }
+    val transition = rememberInfiniteTransition(label = "eq")
+    val h0 by transition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(420), RepeatMode.Reverse), label = "b0")
+    val h1 by transition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(560, delayMillis = 90), RepeatMode.Reverse), label = "b1")
+    val h2 by transition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700, delayMillis = 180), RepeatMode.Reverse), label = "b2")
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.height(14.dp)) {
-        heights.forEach { h ->
+        listOf(h0, h1, h2).forEach { h ->
             Box(Modifier.width(3.dp).height((14 * h).dp).background(color, RoundedCornerShape(2.dp)))
         }
     }
@@ -210,7 +210,7 @@ fun PlayingBars(color: Color) {
 // Multi-select bulk add-to-playlist (checkboxes on rows -> sticky bar -> picker)
 // ---------------------------------------------------------------------------
 @Composable
-fun rememberSelection(): MutableState<Map<String, Boolean>> =
+fun rememberSelection(): androidx.compose.runtime.snapshots.SnapshotStateMap<String, Boolean> =
     remember { mutableStateMapOf() }
 
 @Composable
@@ -219,7 +219,7 @@ fun BulkAddBar(count: Int, videoIds: List<String>, onClear: () -> Unit) {
     val actions = LocalLibraryActions.current
     var open by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf("") }
-    val scope = kotlinx.coroutines.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     Row(
         Modifier.fillMaxWidth().padding(12.dp),
         horizontalArrangement = Arrangement.Center,

@@ -25,6 +25,7 @@ import com.google.common.util.concurrent.Futures
 import com.teamshryne.medio.R
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -156,18 +157,45 @@ class PlaybackService : MediaSessionService() {
                 defaultProvider.handleCustomCommand(session, action, extras)
         })
 
-        // Player with resolving data source + EQ processor chain.
-        val app = applicationContext
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36")
-            .setAllowCrossProtocolRedirects(true)
-        val resolvingFactory = ResolvingDataSourceFactory(resolver, httpFactory)
-        val dataSourceFactory = DefaultDataSource.Factory(app, resolvingFactory)
-        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
-
+        // Player: resolving data source (NewPipe) + in-pipeline EQ via a
+        // custom audio sink (DefaultAudioProcessorChain with our processor
+        // ahead of ExoPlayer's stock trimming/Sonic processors).
+        val streamFactory = StreamDataSourceFactory(this, resolver)
+        val mediaSourceFactory = DefaultMediaSourceFactory(streamFactory)
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): androidx.media3.exoplayer.audio.AudioSink =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessorChain(
+                        androidx.media3.exoplayer.audio.DefaultAudioSink.DefaultAudioProcessorChain(
+                            arrayOf(eqProcessor),
+                            androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
+                            androidx.media3.exoplayer.audio.SonicAudioProcessor(),
+                        )
+                    )
+                    .build()
+        }
+        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBackBuffer(30_000, true)
+            .build()
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
-            .setAudioProcessors(arrayOf(eqProcessor))
+            .setRenderersFactory(renderersFactory)
+            .setLoadControl(loadControl)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true,
+            )
             .build().also { it.volume = 1f }
 
         val scheduler = object : SleepAlarmScheduler {

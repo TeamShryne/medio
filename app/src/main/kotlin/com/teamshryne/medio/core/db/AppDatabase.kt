@@ -337,7 +337,7 @@ interface SyncOpDao {
     suspend fun pending(): List<SyncOpEntity>
 
     @Query("DELETE FROM sync_op WHERE id = :id")
-    suspend fun delete(id: String)
+    suspend fun delete(id: Long)
 
     @Query("UPDATE sync_op SET attempts = attempts + 1 WHERE id = :id")
     suspend fun bump(id: Long)

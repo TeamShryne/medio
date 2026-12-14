@@ -156,7 +156,7 @@ class DownloadManager @Inject constructor(
                         range ?: (already + body.contentLength())
                     } else body.contentLength()
                     body.byteStream().use { input ->
-                        partFile.outputStream(already > 0 && resp.code == 206).use { out ->
+                        java.io.FileOutputStream(partFile, already > 0 && resp.code == 206).use { out ->
                             val buf = ByteArray(64 * 1024)
                             var downloaded = already
                             var lastUpdate = 0L
