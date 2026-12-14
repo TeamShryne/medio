@@ -115,6 +115,13 @@ fun LibraryScreen(nav: NavController, actions: LibraryActions) {
             }
         }
 
+        val key = "library:$section"
+        val state by vm.state<LibraryPage>(key).collectAsState()
+        LaunchedEffect(key) {
+            vm.load(key, "library", LibraryPage.serializer()) { vm.session().library(section) }
+        }
+        var refreshing by remember { mutableStateOf(false) }
+
         if (!loggedIn) {
             Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -125,15 +132,8 @@ fun LibraryScreen(nav: NavController, actions: LibraryActions) {
                     Button(onClick = { nav.navigate("login") }) { Text("Connect account") }
                 }
             }
-            return@Column
-        }
+        } else {
 
-        val key = "library:$section"
-        val state by vm.state<LibraryPage>(key).collectAsState()
-        LaunchedEffect(key) {
-            vm.load(key, "library", LibraryPage.serializer()) { vm.session().library(section) }
-        }
-        var refreshing by remember { mutableStateOf(false) }
         PullRefreshContainer(refreshing, {
             refreshing = true
             vm.load(key, "library", LibraryPage.serializer(), force = true) { vm.session().library(section) }
@@ -179,8 +179,8 @@ fun LibraryScreen(nav: NavController, actions: LibraryActions) {
             }
         }
     }
+        }
 }
-
 @Composable
 private fun LocalLibraryBlock(nav: NavController, actions: LibraryActions, settings: ImageSettings, dl: DownloadSettings) {
     val db = rememberDb()

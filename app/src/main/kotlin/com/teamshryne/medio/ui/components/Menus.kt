@@ -314,32 +314,37 @@ fun SectionView(
 
 @Composable
 fun MiniPlayer(nav: NavController, settings: ImageSettings) {
-    val manager = PlayerHolder.manager ?: return
-    val queue by manager.queue.collectAsState()
-    val index by manager.currentIndex.collectAsState()
-    val isPlaying by manager.isPlaying.collectAsState()
-    val track = queue.getOrNull(index) ?: return
-    val item = track.toItem()
-    Surface(
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-            .clickable { nav.navigate("player") },
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(item.Thumbnails, settings, settings.queueWidth, Modifier.size(48.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artists.joinToString(", ") { it.Name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val manager = PlayerHolder.manager
+    // Collect unconditionally with fallbacks: early returns after
+    // collectAsState corrupt Compose's group stack when the queue
+    // flips between empty and non-empty across recompositions.
+    val queue by (manager?.queue ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
+    val index by (manager?.currentIndex ?: kotlinx.coroutines.flow.flowOf(-1)).collectAsState(initial = -1)
+    val isPlaying by (manager?.isPlaying ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(initial = false)
+    val track = queue.getOrNull(index)
+    if (manager != null && track != null) {
+        val item = track.toItem()
+        Surface(
+            tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+                .clickable { nav.navigate("player") },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Artwork(item.Thumbnails, settings, settings.queueWidth, Modifier.size(48.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artists.joinToString(", ") { it.Name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { manager.skipPrevious() }) { Icon(Icons.Filled.SkipPrevious, "Previous") }
+                IconButton(onClick = { manager.togglePlayPause() }) {
+                    Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pause" else "Play")
+                }
+                IconButton(onClick = { manager.skipNext() }) { Icon(Icons.Filled.SkipNext, "Next") }
             }
-            IconButton(onClick = { manager.skipPrevious() }) { Icon(Icons.Filled.SkipPrevious, "Previous") }
-            IconButton(onClick = { manager.togglePlayPause() }) {
-                Icon(if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (isPlaying) "Pause" else "Play")
-            }
-            IconButton(onClick = { manager.skipNext() }) { Icon(Icons.Filled.SkipNext, "Next") }
         }
     }
 }

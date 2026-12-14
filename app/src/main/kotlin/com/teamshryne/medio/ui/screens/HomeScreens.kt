@@ -236,7 +236,8 @@ fun ChartsScreen(nav: NavController, actions: LibraryActions) {
         }
     }
     if (menuOpen) {
-        val charts = (state as? UiState.Content<ChartsPage>)?.data ?: return
+        val charts = (state as? UiState.Content<ChartsPage>)?.data
+        if (charts != null) {
         AlertDialog(
             onDismissRequest = { menuOpen = false },
             title = { Text("Select country") },
@@ -253,7 +254,8 @@ fun ChartsScreen(nav: NavController, actions: LibraryActions) {
                 }
             },
             confirmButton = { TextButton(onClick = { menuOpen = false }) { Text("Close") } },
-        )
+            )
+        }
     }
 }
 

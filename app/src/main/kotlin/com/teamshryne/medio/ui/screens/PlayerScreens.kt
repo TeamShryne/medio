@@ -40,15 +40,11 @@ fun PlayerScreen(nav: NavController, actions: LibraryActions) {
     val settings by screenVm.prefs().images.collectAsState(initial = ImageSettings())
     val dl by screenVm.prefs().downloads.collectAsState(initial = com.teamshryne.medio.core.prefs.DownloadSettings())
     val manager = PlayerHolder.manager
-    if (manager == null) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Nothing playing yet.") }
-        return
-    }
-    val queue by manager.queue.collectAsState()
-    val index by manager.currentIndex.collectAsState()
-    val isPlaying by manager.isPlaying.collectAsState()
-    val sleepMode by manager.sleepMode.collectAsState()
-    val sleepDeadline by manager.sleepDeadlineMs.collectAsState()
+    val queue by (manager?.queue ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
+    val index by (manager?.currentIndex ?: kotlinx.coroutines.flow.flowOf(-1)).collectAsState(initial = -1)
+    val isPlaying by (manager?.isPlaying ?: kotlinx.coroutines.flow.flowOf(false)).collectAsState(initial = false)
+    val sleepMode by (manager?.sleepMode ?: kotlinx.coroutines.flow.flowOf(SleepMode.OFF)).collectAsState(initial = SleepMode.OFF)
+    val sleepDeadline by (manager?.sleepDeadlineMs ?: kotlinx.coroutines.flow.flowOf(0L)).collectAsState(initial = 0L)
     val track = queue.getOrNull(index)
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -56,6 +52,11 @@ fun PlayerScreen(nav: NavController, actions: LibraryActions) {
     var showSleep by remember { mutableStateOf(false) }
     val liked by vm.liked.collectAsState()
     var watchPage by remember { mutableStateOf<WatchPage?>(null) }
+
+    if (manager == null) {
+        Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Nothing playing yet.") }
+        return
+    }
 
     LaunchedEffect(track?.videoId) {
         val t = track ?: return@LaunchedEffect
