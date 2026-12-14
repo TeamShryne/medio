@@ -76,7 +76,6 @@ class ScreenVM @Inject constructor(
     fun prefs(): AppPrefs = prefs
 }
 
-@Singleton
 @HiltViewModel
 class PlayerVM @Inject constructor(
     private val session: MedioSession,

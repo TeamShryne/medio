@@ -34,7 +34,7 @@ interface CacheDao {
     @Query("DELETE FROM cache_entry")
     suspend fun clearAll()
 
-    @Query("SELECT COUNT(*), COALESCE(SUM(LENGTH(body)),0) FROM cache_entry")
+    @Query("SELECT COUNT(*) AS count, COALESCE(SUM(LENGTH(body)),0) AS bytes FROM cache_entry")
     suspend fun stats(): CacheStats?
 
     @Query("SELECT SUM(LENGTH(body)) FROM cache_entry WHERE type = :type")
