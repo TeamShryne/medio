@@ -141,6 +141,7 @@ fun categoryLabel(c: Int): String = when (c) {
     else -> ""
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ItemRow(
     item: Item,
@@ -149,18 +150,20 @@ fun ItemRow(
     onMenu: (() -> Unit)? = null,
     index: Int? = null,
     selectable: Boolean = false,
+    selectionMode: Boolean = false,
     selected: Boolean = false,
     onToggleSelect: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     isCurrent: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth()
             .background(if (isCurrent) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
-            .clickable { onClick() }
+            .combinedClickable(onClick = { if (selectionMode) onToggleSelect?.invoke() else onClick() }, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selectable) {
+        if (selectable && selectionMode) {
             Checkbox(checked = selected, onCheckedChange = { onToggleSelect?.invoke() })
         }
         if (index != null) {

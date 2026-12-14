@@ -101,6 +101,7 @@ fun DiscographyScreen(kind: String, id: String, shuffle: Boolean, nav: NavContro
     val key = "$kind:$id"
     val state by vm.state<DiscographyView>(key).collectAsState()
     val sel = remember { mutableStateMapOf<String, Boolean>() }
+    var selecting by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     var extraTracks by remember { mutableStateOf<List<Item>>(emptyList()) }
     var extraToken by remember { mutableStateOf("") }
@@ -158,8 +159,10 @@ fun DiscographyScreen(kind: String, id: String, shuffle: Boolean, nav: NavContro
                     ItemRow(item, settings, onClick = {
                         scope.launch { actions.playItem(context, item) }
                     }, onMenu = { menuItem = item }, index = tracks.indexOf(item),
-                        selectable = item.VideoID.isNotBlank(), selected = sel[item.VideoID] == true,
-                        onToggleSelect = { if (sel[item.VideoID] == true) sel.remove(item.VideoID) else sel[item.VideoID] = true })
+                        selectable = item.VideoID.isNotBlank(), selectionMode = selecting,
+                        selected = sel[item.VideoID] == true,
+                        onToggleSelect = { if (sel[item.VideoID] == true) sel.remove(item.VideoID) else sel[item.VideoID] = true },
+                        onLongClick = { selecting = true; sel[item.VideoID] = true })
                 }
                 val contToken = extraToken.ifBlank { view.Continuation }
                 if (contToken.isNotBlank()) {
@@ -178,7 +181,7 @@ fun DiscographyScreen(kind: String, id: String, shuffle: Boolean, nav: NavContro
                 items(view.Sections.size) { i -> SectionView(view.Sections[i], settings, nav, actions, dl) }
                 item { Spacer(Modifier.height(24.dp)) }
             }
-            BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear() })
+            BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear(); selecting = false })
         }
         menuItem?.let { ItemMenuSheet(it, actions, nav, settings, dl) { menuItem = null } }
     }

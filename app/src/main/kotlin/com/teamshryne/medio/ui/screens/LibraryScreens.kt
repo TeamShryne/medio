@@ -145,6 +145,7 @@ fun LibraryScreen(nav: NavController, actions: LibraryActions) {
                 val lib = (state as UiState.Content<LibraryPage>).data
                 var menuItem by remember { mutableStateOf<Item?>(null) }
                 val sel = remember { mutableStateMapOf<String, Boolean>() }
+                var selecting by remember { mutableStateOf(false) }
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (section == "playlists") {
                         item {
@@ -167,13 +168,15 @@ fun LibraryScreen(nav: NavController, actions: LibraryActions) {
                         ItemRow(item, settings, onClick = { itemRoute(item)?.let { nav.navigate(it) } },
                             onMenu = { menuItem = item },
                             selectable = section == "songs" && item.VideoID.isNotBlank(),
+                            selectionMode = selecting,
+                            onLongClick = { selecting = true; sel[item.VideoID] = true },
                             selected = sel[item.VideoID] == true,
                             onToggleSelect = { if (sel[item.VideoID] == true) sel.remove(item.VideoID) else sel[item.VideoID] = true })
                     }
                     if (lib.Items.isEmpty()) {
                         item { Text("Nothing here yet.", modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    item { BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear() }) }
+                    item { BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear(); selecting = false }) }
                 }
                 menuItem?.let { ItemMenuSheet(it, actions, nav, settings, dl) { menuItem = null } }
             }

@@ -52,6 +52,8 @@ fun PlayerScreen(nav: NavController, actions: LibraryActions) {
     var showSleep by remember { mutableStateOf(false) }
     val liked by vm.liked.collectAsState()
     var watchPage by remember { mutableStateOf<WatchPage?>(null) }
+    val sel = remember { mutableStateMapOf<String, Boolean>() }
+    var selecting by remember { mutableStateOf(false) }
 
     if (manager == null) {
         Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Nothing playing yet.") }
@@ -172,7 +174,11 @@ fun PlayerScreen(nav: NavController, actions: LibraryActions) {
                 0 -> items(queue) { t ->
                     val item = t.toItem()
                     ItemRow(item, settings, onClick = { manager.seekToIndex(queue.indexOf(t)) },
-                        index = queue.indexOf(t), isCurrent = queue.indexOf(t) == index)
+                        index = queue.indexOf(t), isCurrent = queue.indexOf(t) == index,
+                        selectable = true, selectionMode = selecting,
+                        selected = sel[t.videoId] == true,
+                        onToggleSelect = { if (sel[t.videoId] == true) sel.remove(t.videoId) else sel[t.videoId] = true },
+                        onLongClick = { selecting = true; sel[t.videoId] = true })
                 }
                 1 -> item { LyricsTab(vm) }
                 2 -> item {
@@ -183,7 +189,8 @@ fun PlayerScreen(nav: NavController, actions: LibraryActions) {
                     }
                 }
                 3 -> item { CommentsTab(vm, onLoadMore = { watchPage?.CommentsContinuation?.let { vm.loadComments(it) } }) }
-            }
+                }
+                item { BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear(); selecting = false }) }
             item { Spacer(Modifier.height(24.dp)) }
         }
     }

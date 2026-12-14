@@ -58,6 +58,7 @@ fun SearchScreen(nav: NavController, actions: LibraryActions) {
     var serverFilters by remember { mutableStateOf<List<Chip>>(emptyList()) }
     val scope = rememberCoroutineScope()
     val sel = remember { mutableStateMapOf<String, Boolean>() }
+    var selecting by remember { mutableStateOf(false) }
 
     fun runSearch(q: String, f: FilterDef, append: Boolean = false) {
         if (q.isBlank()) return
@@ -157,11 +158,12 @@ fun SearchScreen(nav: NavController, actions: LibraryActions) {
                         ItemRow(item, settings,
                             onClick = { itemRoute(item)?.let { nav.navigate(it) } },
                             onMenu = { menuItem = item },
-                            selectable = item.VideoID.isNotBlank(),
+                            selectable = item.VideoID.isNotBlank(), selectionMode = selecting,
                             selected = sel[item.VideoID] == true,
                             onToggleSelect = {
                                 if (sel[item.VideoID] == true) sel.remove(item.VideoID) else sel[item.VideoID] = true
-                            })
+                            },
+                            onLongClick = { selecting = true; sel[item.VideoID] = true })
                     }
                     if (token.isNotBlank()) item {
                         Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
@@ -171,7 +173,7 @@ fun SearchScreen(nav: NavController, actions: LibraryActions) {
                         }
                     }
                 }
-                BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear() })
+                BulkAddBar(count = sel.size, videoIds = sel.keys.toList(), onClear = { sel.clear(); selecting = false })
                 menuItem?.let { ItemMenuSheet(it, actions, nav, settings, dl) { menuItem = null } }
             }
         }
