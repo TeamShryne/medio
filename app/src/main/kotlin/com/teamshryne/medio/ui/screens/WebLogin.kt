@@ -74,11 +74,13 @@ fun WebLoginScreen(onDone: () -> Unit, onClose: () -> Unit) {
 
     LaunchedEffect(Unit) {
         // Poll for the SAPISID-family cookies appearing after sign-in.
-        while (true) {
+        var done = false
+        while (!done) {
             delay(2000)
-            capturedCookie()?.let { cookie ->
+            val cookie = capturedCookie()
+            if (cookie != null) {
+                done = true
                 finishLogin(cookie)
-                break
             }
         }
     }

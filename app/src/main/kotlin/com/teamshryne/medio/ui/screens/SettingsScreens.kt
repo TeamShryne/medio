@@ -68,14 +68,14 @@ fun SettingsRootScreen(nav: NavController) {
                 modifier = Modifier.clickable { nav.navigate("settings/sync") },
             )
         }
-        settingRow(nav, "settings/appearance", Icons.Outlined.Palette, "Appearance", "Theme, accent color, AMOLED")
-        settingRow(nav, "settings/playback", Icons.Outlined.PlayCircle, "Playback", "Audio quality, autoplay, sleep timer defaults")
-        settingRow(nav, "settings/eq", Icons.Outlined.Equalizer, "Equalizer", "5-band EQ, presets, preamp")
-        settingRow(nav, "settings/cache", Icons.Outlined.Storage, "Cache & data", "Response cache, image cache, clear storage")
-        settingRow(nav, "settings/images", Icons.Outlined.Image, "Images", "Quality per place: home, queue, player…")
-        settingRow(nav, "settings/downloads", Icons.Outlined.Download, "Downloads", "Wi-Fi only, download quality")
-        settingRow(nav, "stats", Icons.Outlined.BarChart, "Your stats", "Plays, playtime, top artists & tracks")
-        settingRow(nav, "settings/about", Icons.Outlined.Info, "About", "Version and licenses")
+        item { settingRow(nav, "settings/appearance", Icons.Outlined.Palette, "Appearance", "Theme, accent color, AMOLED") }
+        item { settingRow(nav, "settings/playback", Icons.Outlined.PlayCircle, "Playback", "Audio quality, autoplay, sleep timer defaults") }
+        item { settingRow(nav, "settings/eq", Icons.Outlined.Equalizer, "Equalizer", "5-band EQ, presets, preamp") }
+        item { settingRow(nav, "settings/cache", Icons.Outlined.Storage, "Cache & data", "Response cache, image cache, clear storage") }
+        item { settingRow(nav, "settings/images", Icons.Outlined.Image, "Images", "Quality per place: home, queue, player…") }
+        item { settingRow(nav, "settings/downloads", Icons.Outlined.Download, "Downloads", "Wi-Fi only, download quality") }
+        item { settingRow(nav, "stats", Icons.Outlined.BarChart, "Your stats", "Plays, playtime, top artists & tracks") }
+        item { settingRow(nav, "settings/about", Icons.Outlined.Info, "About", "Version and licenses") }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
@@ -170,9 +170,7 @@ fun EqualizerScreen() {
     val vm: ScreenVM = hiltViewModel()
     // EqManager is a singleton accessed via entry point from the player too.
     val context = LocalContext.current
-    val entry = remember {
-        androidx.hilt.navigation.compose.hiltViewModel<EqManagerHolderVM>()
-    }
+    val entry: EqManagerHolderVM = hiltViewModel()
     val eq = entry.eq
     val gains by eq.gains.collectAsState()
     val preamp by eq.preamp.collectAsState()

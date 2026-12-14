@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.nestedscroll.nestedScroll
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,7 +47,7 @@ fun PullRefreshContainer(refreshing: Boolean, onRefresh: () -> Unit, content: @C
         if (state.isRefreshing) onRefresh()
     }
     androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxSize().androidx.compose.ui.nestedscroll.nestedScroll(state.nestedScrollConnection)
+        Modifier.fillMaxSize().nestedScroll(state.nestedScrollConnection)
     ) {
         content()
         androidx.compose.material3.pulltorefresh.PullToRefreshContainer(

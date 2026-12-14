@@ -48,7 +48,7 @@ fun SearchScreen(nav: NavController, actions: LibraryActions) {
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var showSuggestions by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf(FILTERS[0]) }
-    val items = remember { mutableStateFlow<List<Item>>(emptyList()) }
+    val items = remember { MutableStateFlow<List<Item>>(emptyList()) }
     val itemsState by items.collectAsState()
     var token by remember { mutableStateOf("") }
     var itct by remember { mutableStateOf("") }

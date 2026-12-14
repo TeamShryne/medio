@@ -39,6 +39,7 @@ class ScreenVM @Inject constructor(
     fun <T> state(key: String): StateFlow<UiState<T>> =
         states.getOrPut(key) { MutableStateFlow(UiState.Loading) } as StateFlow<UiState<T>>
 
+    @Suppress("UNCHECKED_CAST")
     fun <T> load(
         key: String,
         type: String,
@@ -46,7 +47,7 @@ class ScreenVM @Inject constructor(
         force: Boolean = false,
         loader: suspend () -> T,
     ) {
-        val flow = state<T>(key)
+        val flow = states.getOrPut(key) { MutableStateFlow(UiState.Loading) } as MutableStateFlow<UiState<T>>
         if (!force && flow.value is UiState.Content) return
         viewModelScope.launch {
             val settings = prefs.cache.first()
