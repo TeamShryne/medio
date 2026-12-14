@@ -60,7 +60,23 @@ class MedioSession @Inject constructor() {
         val wasLoggedIn = go.loggedIn()
         val cookie = if (wasLoggedIn) cookieBackup else null
         go = Ytmusic.newSessionWithLocale(hl, gl)
-        if (cookie != null) go.setCookieHeader(cookie)
+        if (cookie != null) applyCookie(cookie)
+    }
+
+    /** Apply a stored credential in whichever format it was saved
+     *  (raw Cookie header vs Netscape cookies.txt contents). Storing
+     *  cookies.txt text and replaying it as a header silently fails
+     *  auth (no SAPISID name parses), which looks like an empty library. */
+    fun applyCookie(stored: String) {
+        val text = stored.trim()
+        if (text.contains("	") || text.contains("
+")) {
+            runCatching { go.setCookiesText(text) }
+                .recoverCatching { go.setCookieHeader(text) }
+        } else {
+            go.setCookieHeader(text)
+        }
+        cookieBackup = stored
     }
 
     @Volatile

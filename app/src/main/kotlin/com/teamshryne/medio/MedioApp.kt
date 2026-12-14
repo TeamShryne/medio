@@ -27,15 +27,14 @@ class MedioApp : Application(), ImageLoaderFactory {
             if (visitor.isNotBlank()) session.restoreVisitor(visitor)
             val cookie = prefs.cookieHeaderFirst()
             if (cookie.isNotBlank()) {
-                runCatching { session.setCookieHeader(cookie) }
-                session.backupCookie(cookie)
+                runCatching { session.applyCookie(cookie) }
             }
             val hl = prefs.syncFirst().hl
             val gl = prefs.syncFirst().gl
             if (hl.isNotBlank() || gl.isNotBlank()) {
                 session.resetWithLocale(hl, gl)
                 if (visitor.isNotBlank()) session.restoreVisitor(visitor)
-                if (cookie.isNotBlank()) runCatching { session.setCookieHeader(cookie) }
+                if (cookie.isNotBlank()) runCatching { session.applyCookie(cookie) }
             }
             runCatching {
                 session.bootstrap()

@@ -291,6 +291,7 @@ fun CacheSettingsScreen() {
     }
 }
 
+@dagger.hilt.android.lifecycle.HiltViewModel
 class SettingsActionsVM @Inject constructor(val actions: SettingsActions) : androidx.lifecycle.ViewModel()
 
 @Composable

@@ -32,9 +32,16 @@ private class OkHttpDownloader(
             .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
         request.headers().forEach { (k, values) -> values.forEach { builder.header(k, it) } }
         val data = request.dataToSend()
+        // Preserve the extractor's Content-Type (innertube JSON posts
+        // must stay application/json; overriding it makes YouTube reply
+        // without visitorData/player data and extraction fails).
+        val contentType = request.headers()["Content-Type"]?.firstOrNull()
+            ?: request.headers()["content-type"]?.firstOrNull()
+            ?: "application/json"
+        val mediaType = contentType.toMediaTypeOrNull()
         when (request.httpMethod()) {
-            "POST" -> builder.post((data ?: ByteArray(0)).toRequestBody("application/x-www-form-urlencoded".toMediaTypeOrNull()))
-            "PUT" -> builder.put((data ?: ByteArray(0)).toRequestBody("application/x-www-form-urlencoded".toMediaTypeOrNull()))
+            "POST" -> builder.post((data ?: ByteArray(0)).toRequestBody(mediaType))
+            "PUT" -> builder.put((data ?: ByteArray(0)).toRequestBody(mediaType))
             else -> { /* GET/HEAD */ }
         }
         val resp = client.newCall(builder.build()).execute()
